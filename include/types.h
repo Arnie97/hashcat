@@ -2744,6 +2744,8 @@ typedef struct mask_ctx
   u32    masks_pos;
   u32    masks_cnt;
   u32    masks_avail;
+  u64   *mask_keyspaces;  // Cached keyspace for each mask
+  u64    total_keyspace;  // Total keyspace of all masks
 
   char  *mask;
 
@@ -2908,6 +2910,11 @@ typedef struct hashcat_status
   double      progress_rejected_percent;
   u64         progress_restored;
   u64         progress_skip;
+  u64         queue_keyspace;
+  u64         queue_progress;
+  double      queue_progress_percent;
+  char       *queue_time_estimated_absolute;
+  char       *queue_time_estimated_relative;
   u64         restore_point;
   u64         restore_total;
   double      restore_percent;

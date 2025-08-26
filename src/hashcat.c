@@ -2063,6 +2063,11 @@ int hashcat_get_status (hashcat_ctx_t *hashcat_ctx, hashcat_status_t *hashcat_st
   hashcat_status->progress_rejected_percent   = status_get_progress_rejected_percent  (hashcat_ctx);
   hashcat_status->progress_restored           = status_get_progress_restored          (hashcat_ctx);
   hashcat_status->progress_skip               = status_get_progress_skip              (hashcat_ctx);
+  hashcat_status->queue_keyspace              = status_get_queue_keyspace             (hashcat_ctx);
+  hashcat_status->queue_progress              = status_get_queue_progress             (hashcat_ctx);
+  hashcat_status->queue_progress_percent      = status_get_queue_progress_percent     (hashcat_ctx);
+  hashcat_status->queue_time_estimated_absolute = status_get_queue_time_estimated_absolute (hashcat_ctx);
+  hashcat_status->queue_time_estimated_relative = status_get_queue_time_estimated_relative (hashcat_ctx);
   hashcat_status->restore_point               = status_get_restore_point              (hashcat_ctx);
   hashcat_status->restore_total               = status_get_restore_total              (hashcat_ctx);
   hashcat_status->restore_percent             = status_get_restore_percent            (hashcat_ctx);

@@ -1547,6 +1547,147 @@ u64 status_get_progress_end_relative_skip (const hashcat_ctx_t *hashcat_ctx)
   return progress_end_relative_skip;
 }
 
+u64 status_get_queue_keyspace (const hashcat_ctx_t *hashcat_ctx)
+{
+  const mask_ctx_t     *mask_ctx     = hashcat_ctx->mask_ctx;
+  const user_options_t *user_options = hashcat_ctx->user_options;
+
+  // Only calculate for GUESS_MODE_MASK with multiple masks
+  if (user_options->attack_mode != ATTACK_MODE_BF || mask_ctx->masks_cnt <= 1)
+  {
+    return 0;
+  }
+
+  // Return the pre-calculated total keyspace
+  return mask_ctx->total_keyspace;
+}
+
+u64 status_get_queue_progress (const hashcat_ctx_t *hashcat_ctx)
+{
+  const mask_ctx_t     *mask_ctx     = hashcat_ctx->mask_ctx;
+  const user_options_t *user_options = hashcat_ctx->user_options;
+
+  // Only calculate for GUESS_MODE_MASK with multiple masks
+  if (user_options->attack_mode != ATTACK_MODE_BF || mask_ctx->masks_cnt <= 1)
+  {
+    return 0;
+  }
+
+  u64 total_progress = 0;
+
+  // Add progress from completed masks using cached keyspaces
+  for (u32 mask_pos = 0; mask_pos < mask_ctx->masks_pos; mask_pos++)
+  {
+    total_progress += mask_ctx->mask_keyspaces[mask_pos];
+  }
+
+  // Add progress from current mask
+  const u64 progress_cur_relative_skip = status_get_progress_cur_relative_skip (hashcat_ctx);
+  total_progress += progress_cur_relative_skip;
+
+  return total_progress;
+}
+
+double status_get_queue_progress_percent (const hashcat_ctx_t *hashcat_ctx)
+{
+  const u64 total_keyspace = status_get_queue_keyspace (hashcat_ctx);
+  const u64 total_progress = status_get_queue_progress (hashcat_ctx);
+
+  if (total_keyspace == 0) return 0;
+
+  return ((double) total_progress / (double) total_keyspace) * 100;
+}
+
+char *status_get_queue_time_estimated_absolute (const hashcat_ctx_t *hashcat_ctx)
+{
+  const user_options_t *user_options = hashcat_ctx->user_options;
+  const mask_ctx_t     *mask_ctx     = hashcat_ctx->mask_ctx;
+
+  // Only calculate for GUESS_MODE_MASK with multiple masks
+  if (user_options->attack_mode != ATTACK_MODE_BF || mask_ctx->masks_cnt <= 1)
+  {
+    return NULL;
+  }
+
+  const u64 total_keyspace = status_get_queue_keyspace (hashcat_ctx);
+  const u64 total_progress = status_get_queue_progress (hashcat_ctx);
+  const double hashes_msec_all = status_get_hashes_msec_all (hashcat_ctx);
+
+  if (total_keyspace == 0 || total_progress >= total_keyspace || hashes_msec_all <= 0)
+  {
+    return NULL;
+  }
+
+  const u64 progress_left = total_keyspace - total_progress;
+  const double msec_left = (double) progress_left / hashes_msec_all;
+  const time_t sec_etc = (time_t) (msec_left / 1000.0);
+
+  time_t now;
+  time (&now);
+
+  char buf[32] = { 0 };
+  char *etc;
+
+  if (overflow_check_u64_add (now, sec_etc) == true)
+  {
+    etc = (char *) ETA_ABSOLUTE_MAX_EXCEEDED;
+  }
+  else
+  {
+    time_t end = now + sec_etc;
+    etc = ctime_r (&end, buf);
+    if (etc == NULL) etc = (char *) ETA_ABSOLUTE_MAX_EXCEEDED;
+  }
+
+  const size_t etc_len = strlen (etc);
+  if (etc[etc_len - 1] == '\n') etc[etc_len - 1] = 0;
+  if (etc[etc_len - 2] == '\r') etc[etc_len - 2] = 0;
+
+  return strdup (etc);
+}
+
+char *status_get_queue_time_estimated_relative (const hashcat_ctx_t *hashcat_ctx)
+{
+  const user_options_t *user_options = hashcat_ctx->user_options;
+  const mask_ctx_t     *mask_ctx     = hashcat_ctx->mask_ctx;
+
+  // Only calculate for GUESS_MODE_MASK with multiple masks
+  if (user_options->attack_mode != ATTACK_MODE_BF || mask_ctx->masks_cnt <= 1)
+  {
+    return NULL;
+  }
+
+  const u64 total_keyspace = status_get_queue_keyspace (hashcat_ctx);
+  const u64 total_progress = status_get_queue_progress (hashcat_ctx);
+  const double hashes_msec_all = status_get_hashes_msec_all (hashcat_ctx);
+
+  if (total_keyspace == 0 || total_progress >= total_keyspace || hashes_msec_all <= 0)
+  {
+    return NULL;
+  }
+
+  const u64 progress_left = total_keyspace - total_progress;
+  const double msec_left = (double) progress_left / hashes_msec_all;
+  const time_t sec_etc = (time_t) (msec_left / 1000.0);
+
+  char *display = (char *) hcmalloc (HCBUFSIZ_TINY);
+  struct tm *tmp;
+  struct tm  tm;
+
+  tmp = gmtime_r (&sec_etc, &tm);
+
+  if (tmp == NULL)
+  {
+    snprintf (display, HCBUFSIZ_TINY, "%s", ETA_RELATIVE_MAX_EXCEEDED);
+  }
+  else
+  {
+    format_timer_display (tmp, display, HCBUFSIZ_TINY);
+  }
+
+  return display;
+}
+
 double status_get_hashes_msec_all (const hashcat_ctx_t *hashcat_ctx)
 {
   const backend_ctx_t *backend_ctx = hashcat_ctx->backend_ctx;
@@ -2434,6 +2575,8 @@ void status_status_destroy (hashcat_ctx_t *hashcat_ctx, hashcat_status_t *hashca
   hcfree (hashcat_status->guess_base);
   hcfree (hashcat_status->guess_mod);
   hcfree (hashcat_status->guess_charset);
+  hcfree (hashcat_status->queue_time_estimated_absolute);
+  hcfree (hashcat_status->queue_time_estimated_relative);
   hcfree (hashcat_status->cpt);
   #ifdef WITH_BRAIN
   hcfree (hashcat_status->brain_rx_all);

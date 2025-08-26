@@ -2875,6 +2875,9 @@ void status_display_status_json (hashcat_ctx_t *hashcat_ctx)
   printf (" \"guess_base_offset\": %u,", hashcat_status->guess_base_offset);
   printf (" \"guess_base_percent\": %.02f,", hashcat_status->guess_base_percent);
   printf (" \"guess_mask_length\": %u,", hashcat_status->guess_mask_length);
+  printf (" \"queue_keyspace\": %" PRIu64 ",", hashcat_status->queue_keyspace);
+  printf (" \"queue_progress\": %" PRIu64 ",", hashcat_status->queue_progress);
+  printf (" \"queue_progress_percent\": %.02f,", hashcat_status->queue_progress_percent);
 
   if (hashcat_status->guess_mod)
   {
@@ -3383,6 +3386,23 @@ void status_display (hashcat_ctx_t *hashcat_ctx)
         hashcat_status->guess_base_offset,
         hashcat_status->guess_base_count,
         hashcat_status->guess_base_percent);
+
+      if (hashcat_status->queue_keyspace > 0)
+      {
+        event_log_info (hashcat_ctx,
+          "Queue.Progress...: %" PRIu64 "/%" PRIu64 " (%.02f%%)",
+          hashcat_status->queue_progress,
+          hashcat_status->queue_keyspace,
+          hashcat_status->queue_progress_percent);
+
+        if (hashcat_status->queue_time_estimated_relative)
+        {
+          event_log_info (hashcat_ctx,
+            "Queue.Estimated..: %s (%s)",
+            hashcat_status->queue_time_estimated_absolute,
+            hashcat_status->queue_time_estimated_relative);
+        }
+      }
 
       break;
 
